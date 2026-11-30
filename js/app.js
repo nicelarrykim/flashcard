@@ -1,21 +1,21 @@
 // js/app.js
 // VocaQuest 메인 앱 컨트롤러, 라우터 및 전역 단어장(Deck) 선택 관리
 
-import { StorageManager } from './storage.js?v=20261130_02';
-import { FirebaseSyncManager } from './firebaseSync.js?v=20261130_02';
-import { IdbBackup } from './idbBackup.js?v=20261130_02';
-import { AdminLogger } from './adminLogger.js?v=20261130_02';
-import { SoundManager } from './tts.js?v=20261130_02';
-import { FlashcardGame } from './games/flashcard.js?v=20261130_02';
-import { QuizGame } from './games/quiz.js?v=20261130_02';
-import { MatchGame } from './games/match.js?v=20261130_02';
-import { ScrambleGame } from './games/scramble.js?v=20261130_02';
-import { SpeedDropGame } from './games/speed-drop.js?v=20261130_02';
-import { RoyalExamGame } from './games/royal-exam.js?v=20261130_02';
-import { WordManager } from './wordManager.js?v=20261130_02';
-import { PerformanceView } from './performance.js?v=20261130_02';
-import { AdminManager } from './admin.js?v=20261130_02';
-import { SiegeGame } from './games/siege.js?v=20261130_02';
+import { StorageManager } from './storage.js?v=20261130_03';
+import { FirebaseSyncManager } from './firebaseSync.js?v=20261130_03';
+import { IdbBackup } from './idbBackup.js?v=20261130_03';
+import { AdminLogger } from './adminLogger.js?v=20261130_03';
+import { SoundManager } from './tts.js?v=20261130_03';
+import { FlashcardGame } from './games/flashcard.js?v=20261130_03';
+import { QuizGame } from './games/quiz.js?v=20261130_03';
+import { MatchGame } from './games/match.js?v=20261130_03';
+import { ScrambleGame } from './games/scramble.js?v=20261130_03';
+import { SpeedDropGame } from './games/speed-drop.js?v=20261130_03';
+import { RoyalExamGame } from './games/royal-exam.js?v=20261130_03';
+import { WordManager } from './wordManager.js?v=20261130_03';
+import { PerformanceView } from './performance.js?v=20261130_03';
+import { AdminManager } from './admin.js?v=20261130_03';
+import { SiegeGame } from './games/siege.js?v=20261130_03';
 
 class App {
   constructor() {
@@ -197,8 +197,13 @@ class App {
     const prof = StorageManager.getActiveProfile();
     const nameEl = document.getElementById('active-profile-name');
     const avatarEl = document.getElementById('active-profile-avatar');
+    const verEl = document.getElementById('admin-version-badge');
     if (nameEl && prof) nameEl.innerText = prof.name || '기본 학습자';
     if (avatarEl && prof) avatarEl.innerText = prof.avatar || '🛡️';
+    if (verEl) {
+      const isAdmin = Boolean(prof && (prof.id === 'prof_admin' || (prof.name || '').trim().toUpperCase() === 'ADMIN'));
+      verEl.classList.toggle('hidden', !isAdmin);
+    }
   }
 
   updateServerBadge(detail) {
