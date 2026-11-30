@@ -1,21 +1,21 @@
 // js/app.js
 // VocaQuest 메인 앱 컨트롤러, 라우터 및 전역 단어장(Deck) 선택 관리
 
-import { StorageManager } from './storage.js?v=20261130_05';
-import { FirebaseSyncManager } from './firebaseSync.js?v=20261130_05';
-import { IdbBackup } from './idbBackup.js?v=20261130_05';
-import { AdminLogger } from './adminLogger.js?v=20261130_05';
-import { SoundManager } from './tts.js?v=20261130_05';
-import { FlashcardGame } from './games/flashcard.js?v=20261130_05';
-import { QuizGame } from './games/quiz.js?v=20261130_05';
-import { MatchGame } from './games/match.js?v=20261130_05';
-import { ScrambleGame } from './games/scramble.js?v=20261130_05';
-import { SpeedDropGame } from './games/speed-drop.js?v=20261130_05';
-import { RoyalExamGame } from './games/royal-exam.js?v=20261130_05';
-import { WordManager } from './wordManager.js?v=20261130_05';
-import { PerformanceView } from './performance.js?v=20261130_05';
-import { AdminManager } from './admin.js?v=20261130_05';
-import { SiegeGame } from './games/siege.js?v=20261130_05';
+import { StorageManager } from './storage.js?v=20261130_06';
+import { FirebaseSyncManager } from './firebaseSync.js?v=20261130_06';
+import { IdbBackup } from './idbBackup.js?v=20261130_06';
+import { AdminLogger } from './adminLogger.js?v=20261130_06';
+import { SoundManager } from './tts.js?v=20261130_06';
+import { FlashcardGame } from './games/flashcard.js?v=20261130_06';
+import { QuizGame } from './games/quiz.js?v=20261130_06';
+import { MatchGame } from './games/match.js?v=20261130_06';
+import { ScrambleGame } from './games/scramble.js?v=20261130_06';
+import { SpeedDropGame } from './games/speed-drop.js?v=20261130_06';
+import { RoyalExamGame } from './games/royal-exam.js?v=20261130_06';
+import { WordManager } from './wordManager.js?v=20261130_06';
+import { PerformanceView } from './performance.js?v=20261130_06';
+import { AdminManager } from './admin.js?v=20261130_06';
+import { SiegeGame } from './games/siege.js?v=20261130_06';
 
 class App {
   constructor() {
@@ -641,6 +641,18 @@ class App {
   }
 
   switchTab(tabName) {
+    // 승급 심사 중 스펠링을 1글자라도 입력한 상태에서 다른 메뉴로 이동 시 확인 팝업
+    if (
+      this.currentTab === 'royal-exam' &&
+      tabName !== 'royal-exam' &&
+      this.royalExamGame &&
+      typeof this.royalExamGame.isInProgressWithAttempt === 'function' &&
+      this.royalExamGame.isInProgressWithAttempt()
+    ) {
+      this.royalExamGame.confirmLeaveExam(() => this.switchTab(tabName));
+      return;
+    }
+
     // 다른 탭으로 이동 시 이전 탭에서 진행 중이던 모든 게임/타이머를 완전히 종료
     if (this.currentTab !== tabName) {
       this.stopAllGames();
