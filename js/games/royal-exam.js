@@ -6,9 +6,9 @@
 // 4. 스펠링 조합 완료 후 하단에 4지선다형 뜻 선택지 등장
 // 5. 정답 선택 시 마스터로 승급 (별 1~5개, 6회째 영구 마스터 큰별)
 
-import { StorageManager } from '../storage.js?v=20261127_04';
-import { SoundManager } from '../tts.js?v=20261127_04';
-import { MasteryManager, RANK_CONFIG, RANK_TYPES } from '../mastery.js?v=20261127_04';
+import { StorageManager } from '../storage.js?v=20261130_01';
+import { SoundManager } from '../tts.js?v=20261130_01';
+import { MasteryManager, RANK_CONFIG, RANK_TYPES } from '../mastery.js?v=20261130_01';
 
 export class RoyalExamGame {
   constructor(containerId) {
@@ -21,6 +21,9 @@ export class RoyalExamGame {
     // 스펠링 단계 상태
     this.userLetters = [];
     this.availableLetters = [];
+    this.slotColors = []; // null | 'blue' | 'red'
+    this.failCount = 0;
+    this.awaitingRetry = false;
     this.spellingCompleted = false;
 
     // 뜻 4지선다 단계 상태
@@ -137,6 +140,9 @@ export class RoyalExamGame {
     const targetLength = cleanTarget.length;
 
     this.spellingCompleted = false;
+    this.awaitingRetry = false;
+    this.failCount = 0;
+    this.slotColors = new Array(targetLength).fill(null);
     this.userLetters = new Array(targetLength).fill(null);
 
     // 1. 단어 알파벳들
@@ -239,15 +245,10 @@ export class RoyalExamGame {
             단어 철자 외에 <strong>5개의 함정 알파벳</strong>이 섞여 있습니다.
           </p>
           <div class="mb-4">
-            ${nextTier <= 3 ? `
-              <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border border-amber-300 dark:border-amber-800">
-                <span>💡</span> <span>1~3성 혜택: 틀린 글자만 빠져나가고 맞은 글자는 유지됩니다</span>
-              </span>
-            ` : `
-              <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-purple-100 dark:bg-purple-950/60 text-purple-700 dark:text-purple-300 border border-purple-300 dark:border-purple-800">
-                <span>⚡</span> <span>4성 이상 고급 시험: 철자가 틀리면 전체 초기화됩니다</span>
-              </span>
-            `}
+            <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold ${this.failCount >= 3 ? 'bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border border-rose-300 dark:border-rose-800' : 'bg-sky-100 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300 border border-sky-300 dark:border-sky-800'}">
+              <span>${this.failCount >= 3 ? '🚫' : '🎯'}</span>
+              <span>${this.failCount >= 3 ? '3회 오답! 건너뛰기를 눌러 다음 단어로 이동하세요' : `도전 기회: ${3 - this.failCount} / 3회 · 파랑(맞음) / 빨강(틀림)`}</span>
+            </span>
           </div>
 
           <button id="royal-exam-speak-btn" class="px-5 py-2.5 rounded-2xl bg-gradient-to-r from-rose-500 to-amber-500 hover:from-rose-600 hover:to-amber-600 text-white font-black text-xs shadow-md transition flex items-center gap-2 transform active:scale-95">
@@ -260,8 +261,20 @@ export class RoyalExamGame {
         <div class="flex flex-wrap items-center justify-center gap-2 mb-4 min-h-[56px] w-full p-2" id="royal-slots">
           ${Array.from({ length: targetLength }).map((_, i) => {
             const placed = this.userLetters[i];
+            const color = this.slotColors[i];
+            let slotClass = '';
+            if (color === 'blue') {
+              slotClass = 'border-blue-500 bg-blue-100 dark:bg-blue-950/70 text-blue-700 dark:text-blue-200 shadow-sm';
+            } else if (color === 'red') {
+              slotClass = 'border-red-500 bg-red-100 dark:bg-red-950/70 text-red-700 dark:text-red-200 shadow-sm';
+            } else if (placed) {
+              slotClass = 'border-amber-500 bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-200 shadow-sm';
+            } else {
+              slotClass = 'border-dashed border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-800';
+            }
+            const canClickSlot = placed && !this.spellingCompleted && !this.awaitingRetry;
             return `
-              <div data-slot-index="${i}" class="royal-slot w-11 h-13 sm:w-12 sm:h-14 rounded-2xl border-2 ${placed ? 'border-amber-500 bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-200 shadow-sm cursor-pointer' : 'border-dashed border-slate-300 dark:border-slate-600 bg-slate-50 dark:bg-slate-800'} flex items-center justify-center font-black text-xl transition transform ${placed ? 'scale-100' : 'scale-95'}">
+              <div data-slot-index="${i}" class="royal-slot w-11 h-13 sm:w-12 sm:h-14 rounded-2xl border-2 ${slotClass} ${canClickSlot ? 'cursor-pointer' : ''} flex items-center justify-center font-black text-xl transition transform ${placed ? 'scale-100' : 'scale-95'}">
                 ${placed ? placed.char : ''}
               </div>
             `;
@@ -269,7 +282,7 @@ export class RoyalExamGame {
         </div>
 
         <!-- 3. 선택 가능한 알파벳 블록 (정답 철자 + 5개 더미) -->
-        <div class="flex flex-wrap items-center justify-center gap-2 mb-6 max-w-lg ${this.spellingCompleted ? 'opacity-40 pointer-events-none' : ''}">
+        <div class="flex flex-wrap items-center justify-center gap-2 mb-6 max-w-lg ${this.spellingCompleted || this.awaitingRetry ? 'opacity-40 pointer-events-none' : ''}">
           ${this.availableLetters.map(item => `
             <button data-letter-id="${item.id}" class="royal-letter-btn w-10 h-12 sm:w-11 sm:h-13 rounded-2xl border-2 font-black text-lg transition transform ${item.isUsed ? 'opacity-20 border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 cursor-not-allowed scale-90' : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 shadow-md hover:border-amber-400 hover:bg-amber-50/50 dark:hover:bg-amber-950/30 hover:scale-105 active:scale-95'}">
               ${item.char}
@@ -295,16 +308,23 @@ export class RoyalExamGame {
           </div>
         </div>
 
-        <!-- 하단 컨트롤 버튼 (지우기 / 전체 비우기 / 건너뛰기) -->
+        <!-- 하단 컨트롤 버튼 (다시하기 / 지우기 / 전체 비우기 / 건너뛰기) -->
         <div class="flex items-center justify-center flex-wrap gap-2.5">
-          <button id="royal-clear-btn" class="px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-700 hover:bg-slate-200 dark:hover:bg-slate-600 text-slate-700 dark:text-slate-300 text-xs font-bold transition flex items-center gap-1.5">
-            <span>⌫</span>
-            <span>한 글자 지우기</span>
-          </button>
-          <button id="royal-reset-btn" class="px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-700 hover:bg-slate-200 dark:hover:bg-slate-600 text-slate-700 dark:text-slate-300 text-xs font-bold transition">
-            전체 비우기
-          </button>
-          <button id="royal-skip-btn" class="px-4 py-2 rounded-xl bg-amber-50 dark:bg-amber-950/50 hover:bg-amber-100 dark:hover:bg-amber-900/60 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800 text-xs font-bold transition flex items-center gap-1.5">
+          ${this.awaitingRetry ? `
+            <button id="royal-retry-btn" ${this.failCount >= 3 ? 'disabled' : ''} class="px-5 py-2.5 rounded-xl text-xs font-black transition flex items-center gap-1.5 ${this.failCount >= 3 ? 'bg-slate-200 dark:bg-slate-800 text-slate-400 dark:text-slate-600 border border-slate-300 dark:border-slate-700 cursor-not-allowed opacity-60' : 'bg-indigo-600 hover:bg-indigo-700 text-white shadow-md animate-pulse'}">
+              <span>🔄</span>
+              <span>${this.failCount >= 3 ? '다시 도전하기 (3회 실패로 비활성)' : `다시 도전하기 (${3 - this.failCount}회 남음)`}</span>
+            </button>
+          ` : `
+            <button id="royal-clear-btn" ${this.spellingCompleted ? 'disabled' : ''} class="px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-700 hover:bg-slate-200 dark:hover:bg-slate-600 text-slate-700 dark:text-slate-300 text-xs font-bold transition flex items-center gap-1.5 ${this.spellingCompleted ? 'opacity-40 cursor-not-allowed' : ''}">
+              <span>⌫</span>
+              <span>한 글자 지우기</span>
+            </button>
+            <button id="royal-reset-btn" ${this.spellingCompleted ? 'disabled' : ''} class="px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-700 hover:bg-slate-200 dark:hover:bg-slate-600 text-slate-700 dark:text-slate-300 text-xs font-bold transition ${this.spellingCompleted ? 'opacity-40 cursor-not-allowed' : ''}">
+              전체 비우기
+            </button>
+          `}
+          <button id="royal-skip-btn" class="px-4 py-2.5 rounded-xl ${this.failCount >= 3 ? 'bg-amber-500 hover:bg-amber-600 text-white shadow-md animate-bounce font-black' : 'bg-amber-50 dark:bg-amber-950/50 hover:bg-amber-100 dark:hover:bg-amber-900/60 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800 font-bold'} text-xs transition flex items-center gap-1.5">
             <span>⏭️</span>
             <span>모르는 단어 건너뛰기</span>
           </button>
@@ -328,7 +348,7 @@ export class RoyalExamGame {
     const letterBtns = this.container.querySelectorAll('.royal-letter-btn');
     letterBtns.forEach(btn => {
       btn.addEventListener('click', () => {
-        if (this.spellingCompleted) return;
+        if (this.spellingCompleted || this.awaitingRetry) return;
         const letterId = btn.dataset.letterId;
         this.selectLetter(letterId);
       });
@@ -338,17 +358,26 @@ export class RoyalExamGame {
     const slotEls = this.container.querySelectorAll('.royal-slot');
     slotEls.forEach(slot => {
       slot.addEventListener('click', () => {
-        if (this.spellingCompleted) return;
+        if (this.spellingCompleted || this.awaitingRetry) return;
         const index = parseInt(slot.dataset.slotIndex, 10);
         this.removeLetterAt(index);
       });
     });
 
+    // 다시 도전하기 버튼 (색상 힌트는 유지하고 입력값만 초기화)
+    const retryBtn = document.getElementById('royal-retry-btn');
+    if (retryBtn) {
+      retryBtn.addEventListener('click', () => {
+        if (!this.awaitingRetry || this.failCount >= 3) return;
+        this.retrySpelling();
+      });
+    }
+
     // 한 글자 지우기 (가장 마지막에 채워진 슬롯 비우기)
     const clearBtn = document.getElementById('royal-clear-btn');
     if (clearBtn) {
       clearBtn.addEventListener('click', () => {
-        if (this.spellingCompleted) return;
+        if (this.spellingCompleted || this.awaitingRetry) return;
         for (let i = this.userLetters.length - 1; i >= 0; i--) {
           if (this.userLetters[i]) {
             this.removeLetterAt(i);
@@ -362,7 +391,7 @@ export class RoyalExamGame {
     const resetBtn = document.getElementById('royal-reset-btn');
     if (resetBtn) {
       resetBtn.addEventListener('click', () => {
-        if (this.spellingCompleted) return;
+        if (this.spellingCompleted || this.awaitingRetry) return;
         this.userLetters.forEach(item => {
           if (item) item.isUsed = false;
         });
@@ -430,50 +459,42 @@ export class RoyalExamGame {
     }
   }
 
+  retrySpelling() {
+    this.userLetters.forEach(l => {
+      if (l) l.isUsed = false;
+    });
+    const cleanTarget = this.currentWord.word.toUpperCase().replace(/[^A-Z]/g, '');
+    this.userLetters = new Array(cleanTarget.length).fill(null);
+    // slotColors(파란색/빨간색 표시)는 그대로 유지!
+    this.awaitingRetry = false;
+    this.renderQuestionScreen();
+  }
+
   checkSpelling() {
     const cleanTarget = this.currentWord.word.toUpperCase().replace(/[^A-Z]/g, '');
     const userString = this.userLetters.map(l => l ? l.char : '').join('');
 
+    // 색상 초기화 후 현재 입력 기준으로 파란색(맞음) / 빨간색(틀림) 재계산
+    this.slotColors = this.userLetters.map((letterObj, idx) =>
+      letterObj && letterObj.char === cleanTarget[idx] ? 'blue' : 'red'
+    );
+
     if (userString === cleanTarget) {
       // 스펠링 완전 정답!
       this.spellingCompleted = true;
+      this.awaitingRetry = false;
       SoundManager.playTone('correct');
       this.renderQuestionScreen();
     } else {
-      // 스펠링 오답!
+      // 스펠링 오답! 색상 표시 유지 + 다시하기 대기 상태 진입 (3회 실패 시 다시하기 비활성)
+      this.failCount++;
+      this.awaitingRetry = true;
       SoundManager.playTone('wrong');
+      this.renderQuestionScreen();
       const slotsContainer = document.getElementById('royal-slots');
       if (slotsContainer) {
         slotsContainer.classList.add('animate-shake');
       }
-
-      // 현재 도전 중인 마스터 목표 단계 (1~6)
-      const currentTier = this.currentWord.mastery?.masterTier || 0;
-      const targetTier = Math.min(6, currentTier + 1);
-
-      setTimeout(() => {
-        if (targetTier <= 3) {
-          // [별 1~3개 승급 시험]: 맞은 스펠링은 그대로 유지하고, 틀린 스펠링만 제거!
-          this.userLetters.forEach((letterObj, idx) => {
-            if (letterObj) {
-              const correctChar = cleanTarget[idx];
-              if (letterObj.char !== correctChar) {
-                // 틀린 스펠링: 선택 해제 및 슬롯 비우기
-                letterObj.isUsed = false;
-                this.userLetters[idx] = null;
-              }
-            }
-          });
-        } else {
-          // [별 4개 이상 ~ 6성 영구 마스터 시험]: 엄격한 기준 적용 (전체 슬롯 초기화)
-          this.userLetters.forEach(l => {
-            if (l) l.isUsed = false;
-          });
-          this.userLetters = new Array(cleanTarget.length).fill(null);
-        }
-
-        this.renderQuestionScreen();
-      }, 700);
     }
   }
 
