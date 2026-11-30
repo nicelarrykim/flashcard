@@ -6,9 +6,9 @@
 // 4. 스펠링 조합 완료 후 하단에 4지선다형 뜻 선택지 등장
 // 5. 정답 선택 시 마스터로 승급 (별 1~5개, 6회째 영구 마스터 큰별)
 
-import { StorageManager } from '../storage.js?v=20261130_04';
-import { SoundManager } from '../tts.js?v=20261130_04';
-import { MasteryManager, RANK_CONFIG, RANK_TYPES } from '../mastery.js?v=20261130_04';
+import { StorageManager } from '../storage.js?v=20261130_05';
+import { SoundManager } from '../tts.js?v=20261130_05';
+import { MasteryManager, RANK_CONFIG, RANK_TYPES } from '../mastery.js?v=20261130_05';
 
 export class RoyalExamGame {
   constructor(containerId) {
@@ -415,7 +415,11 @@ export class RoyalExamGame {
     const skipBtn = document.getElementById('royal-skip-btn');
     if (skipBtn) {
       skipBtn.addEventListener('click', () => {
-        this.skipWord();
+        if (this.failCount >= 3 || this.spellingCompleted) {
+          this.skipWord();
+          return;
+        }
+        this.showSkipConfirmModal();
       });
     }
 
@@ -426,6 +430,43 @@ export class RoyalExamGame {
         const idx = parseInt(btn.dataset.optionIdx, 10);
         this.handleMeaningSelect(idx, btn);
       });
+    });
+  }
+
+  showSkipConfirmModal() {
+    document.getElementById('royal-skip-confirm-modal')?.remove();
+    const curFails = this.currentWord?.mastery?.royalExamFails || 0;
+    const modal = document.createElement('div');
+    modal.id = 'royal-skip-confirm-modal';
+    modal.className = 'fixed inset-0 z-[120] bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4';
+    modal.innerHTML = `
+      <div class="bg-white dark:bg-slate-800 border-2 border-amber-400 dark:border-amber-600 rounded-3xl p-6 max-w-xs w-full shadow-2xl text-center space-y-4">
+        <div class="text-4xl">⚠️</div>
+        <h4 class="text-lg font-black text-slate-900 dark:text-white">모르는 단어 건너뛰기</h4>
+        <p class="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+          해당 단어를 건너뛰면 <strong class="text-rose-600 dark:text-rose-400">실패 1회로 기록</strong>됩니다.<br>
+          그래도 건너뛰시겠습니까?
+          <span class="block mt-1 text-[11px] text-slate-400">(현재 누적 심사 실패: ${curFails}/3회)</span>
+        </p>
+        <div class="flex flex-col gap-2">
+          <button id="royal-confirm-skip-btn" class="w-full py-2.5 rounded-2xl bg-rose-600 hover:bg-rose-700 text-white font-black text-sm shadow-md transition">
+            건너뛰기
+          </button>
+          <button id="royal-confirm-continue-btn" class="w-full py-2.5 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white font-black text-sm shadow-md transition">
+            계속 도전하기
+          </button>
+        </div>
+      </div>
+    `;
+    document.body.appendChild(modal);
+
+    document.getElementById('royal-confirm-skip-btn')?.addEventListener('click', () => {
+      modal.remove();
+      StorageManager.updateWordMastery(this.currentWord.id, 'royal_exam_fail');
+      this.skipWord();
+    });
+    document.getElementById('royal-confirm-continue-btn')?.addEventListener('click', () => {
+      modal.remove();
     });
   }
 

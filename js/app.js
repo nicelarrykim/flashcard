@@ -1,21 +1,21 @@
 // js/app.js
 // VocaQuest 메인 앱 컨트롤러, 라우터 및 전역 단어장(Deck) 선택 관리
 
-import { StorageManager } from './storage.js?v=20261130_04';
-import { FirebaseSyncManager } from './firebaseSync.js?v=20261130_04';
-import { IdbBackup } from './idbBackup.js?v=20261130_04';
-import { AdminLogger } from './adminLogger.js?v=20261130_04';
-import { SoundManager } from './tts.js?v=20261130_04';
-import { FlashcardGame } from './games/flashcard.js?v=20261130_04';
-import { QuizGame } from './games/quiz.js?v=20261130_04';
-import { MatchGame } from './games/match.js?v=20261130_04';
-import { ScrambleGame } from './games/scramble.js?v=20261130_04';
-import { SpeedDropGame } from './games/speed-drop.js?v=20261130_04';
-import { RoyalExamGame } from './games/royal-exam.js?v=20261130_04';
-import { WordManager } from './wordManager.js?v=20261130_04';
-import { PerformanceView } from './performance.js?v=20261130_04';
-import { AdminManager } from './admin.js?v=20261130_04';
-import { SiegeGame } from './games/siege.js?v=20261130_04';
+import { StorageManager } from './storage.js?v=20261130_05';
+import { FirebaseSyncManager } from './firebaseSync.js?v=20261130_05';
+import { IdbBackup } from './idbBackup.js?v=20261130_05';
+import { AdminLogger } from './adminLogger.js?v=20261130_05';
+import { SoundManager } from './tts.js?v=20261130_05';
+import { FlashcardGame } from './games/flashcard.js?v=20261130_05';
+import { QuizGame } from './games/quiz.js?v=20261130_05';
+import { MatchGame } from './games/match.js?v=20261130_05';
+import { ScrambleGame } from './games/scramble.js?v=20261130_05';
+import { SpeedDropGame } from './games/speed-drop.js?v=20261130_05';
+import { RoyalExamGame } from './games/royal-exam.js?v=20261130_05';
+import { WordManager } from './wordManager.js?v=20261130_05';
+import { PerformanceView } from './performance.js?v=20261130_05';
+import { AdminManager } from './admin.js?v=20261130_05';
+import { SiegeGame } from './games/siege.js?v=20261130_05';
 
 class App {
   constructor() {
@@ -358,44 +358,43 @@ class App {
       });
     }
 
-    const rangeToggle = document.getElementById('global-range-toggle');
+    const scopeRadios = document.querySelectorAll('input[name="global-study-scope"]');
+    const rangeRadio = document.getElementById('global-scope-range');
     const rangeInputs = document.getElementById('global-range-inputs');
     const rangeStart = document.getElementById('global-range-start');
     const rangeEnd = document.getElementById('global-range-end');
     const rangeApplyBtn = document.getElementById('global-range-apply-btn');
-    const royalOnlyToggle = document.getElementById('global-royal-only-toggle');
     const photoSelect = document.getElementById('global-photo-mode-select');
 
-    if (royalOnlyToggle) {
-      royalOnlyToggle.addEventListener('change', (e) => {
-        const cur = StorageManager.getStudyRange();
-        StorageManager.setStudyRange({ ...cur, royalGuardOnly: e.target.checked });
-        this.closeOptionPanel();
-        this.reloadCurrentTab();
-      });
-    }
+    scopeRadios.forEach(radio => {
+      radio.addEventListener('change', (e) => {
+        if (!e.target.checked) return;
+        const val = e.target.value;
+        const s = parseInt(rangeStart ? rangeStart.value : 1, 10) || 1;
+        const ee = parseInt(rangeEnd ? rangeEnd.value : 50, 10) || 50;
 
-    if (rangeToggle) {
-      rangeToggle.addEventListener('change', (e) => {
-        const enabled = e.target.checked;
         if (rangeInputs) {
-          if (enabled) {
+          if (val === 'range') {
             rangeInputs.classList.remove('opacity-50', 'pointer-events-none');
           } else {
             rangeInputs.classList.add('opacity-50', 'pointer-events-none');
           }
         }
-        const s = parseInt(rangeStart ? rangeStart.value : 1, 10) || 1;
-        const ee = parseInt(rangeEnd ? rangeEnd.value : 50, 10) || 50;
-        StorageManager.setStudyRange(enabled, s, ee);
-        
-        // 체크를 끈 경우 즉시 패널 접기
-        if (!enabled) {
+
+        if (val === 'range') {
+          StorageManager.setStudyRange({ enabled: true, start: s, end: ee, royalGuardOnly: false });
+          this.reloadCurrentTab();
+        } else if (val === 'royal_only') {
+          StorageManager.setStudyRange({ enabled: false, start: s, end: ee, royalGuardOnly: true });
           this.closeOptionPanel();
+          this.reloadCurrentTab();
+        } else {
+          StorageManager.setStudyRange({ enabled: false, start: s, end: ee, royalGuardOnly: false });
+          this.closeOptionPanel();
+          this.reloadCurrentTab();
         }
-        this.reloadCurrentTab();
       });
-    }
+    });
 
     if (rangeApplyBtn) {
       rangeApplyBtn.addEventListener('click', () => {
@@ -405,8 +404,8 @@ class App {
           alert('시작 번호는 끝 번호보다 작거나 같아야 합니다.');
           return;
         }
-        StorageManager.setStudyRange(true, s, ee);
-        if (rangeToggle) rangeToggle.checked = true;
+        StorageManager.setStudyRange({ enabled: true, start: s, end: ee, royalGuardOnly: false });
+        if (rangeRadio) rangeRadio.checked = true;
         if (rangeInputs) rangeInputs.classList.remove('opacity-50', 'pointer-events-none');
         
         // 옵션 선택 후 즉시 접기
@@ -454,20 +453,25 @@ class App {
     const activeDeckId = StorageManager.getActiveDeckId();
     const imagePos = StorageManager.getDeckImagePosition(activeDeckId);
 
-    const rangeToggle = document.getElementById('global-range-toggle');
+    const allRadio = document.getElementById('global-scope-all');
+    const rangeRadio = document.getElementById('global-scope-range');
+    const royalRadio = document.getElementById('global-scope-royal');
     const rangeInputs = document.getElementById('global-range-inputs');
     const rangeStart = document.getElementById('global-range-start');
     const rangeEnd = document.getElementById('global-range-end');
-    const royalOnlyToggle = document.getElementById('global-royal-only-toggle');
     const photoSelect = document.getElementById('global-photo-mode-select');
     const imagePosSelect = document.getElementById('global-deck-image-pos-select');
     const summaryBadge = document.getElementById('global-study-opt-summary');
 
-    if (rangeToggle) {
-      rangeToggle.checked = !!range.enabled;
+    if (range.royalGuardOnly) {
+      if (royalRadio) royalRadio.checked = true;
+    } else if (range.enabled) {
+      if (rangeRadio) rangeRadio.checked = true;
+    } else {
+      if (allRadio) allRadio.checked = true;
     }
     if (rangeInputs) {
-      if (range.enabled) {
+      if (range.enabled && !range.royalGuardOnly) {
         rangeInputs.classList.remove('opacity-50', 'pointer-events-none');
       } else {
         rangeInputs.classList.add('opacity-50', 'pointer-events-none');
@@ -475,7 +479,6 @@ class App {
     }
     if (rangeStart) rangeStart.value = range.start || 1;
     if (rangeEnd) rangeEnd.value = range.end || 50;
-    if (royalOnlyToggle) royalOnlyToggle.checked = !!range.royalGuardOnly;
     if (photoSelect) photoSelect.value = photoMode || 'auto';
     if (imagePosSelect) imagePosSelect.value = imagePos || 'meaning';
 
