@@ -104,6 +104,8 @@ export class MasteryManager {
         royalGuardDate: null,
         masterTier: 0,        // 0: 미달성, 1~5: 별 1~5개, 6: 영구 마스터(큰별)
         masterDate: null,      // 마스터 승급 시각 (ms)
+        royalExamFails: 0,     // 마스터 승급 심사 누적 실패 횟수 (3회 시 고급기사 강등)
+        masterStarPenalized: false, // 마스터 강등/재심사 사이클당 별 1개 차감 여부
         status: RANK_TYPES.RECRUIT,
         updatedAt: 0           // 미학습 기본 상태는 0 (실제 학습 시에만 Date.now() 기록)
       };
@@ -117,6 +119,8 @@ export class MasteryManager {
       if (word.mastery.royalGuardDate === undefined) word.mastery.royalGuardDate = null;
       if (typeof word.mastery.masterTier !== 'number') word.mastery.masterTier = 0;
       if (word.mastery.masterDate === undefined) word.mastery.masterDate = null;
+      if (typeof word.mastery.royalExamFails !== 'number') word.mastery.royalExamFails = 0;
+      if (typeof word.mastery.masterStarPenalized !== 'boolean') word.mastery.masterStarPenalized = false;
       if (!word.mastery.status) word.mastery.status = this.calculateRankFromScore(word.mastery.score);
     }
     return word;
@@ -288,6 +292,8 @@ export class MasteryManager {
 
     let promotedToRoyalGuard = false;
     let promotedToMaster = false;
+    let demotedToHighKnight = false;
+    let starLost = false;
 
     // 이미 마스터인 경우 변화 없음 (단 초기화 액션 제외)
     if (oldRank === RANK_TYPES.MASTER && action !== 'reset') {
@@ -353,7 +359,27 @@ export class MasteryManager {
         m.status = RANK_TYPES.MASTER;
         m.masterTier = Math.min(6, (m.masterTier || 0) + 1); // 1성 ~ 6성(영구)
         m.masterDate = Date.now();
+        m.royalExamFails = 0;
+        m.masterStarPenalized = false; // 승급 성공 시 차기 사이클을 위해 별 차감 플래그 초기화
         promotedToMaster = true;
+        break;
+
+      case 'royal_exam_fail': // 승급 심사 스펠링 3회 오답 -> 심사 실패 1회 누적 (3회 누적 시 고급기사 강등)
+        m.firstSeen = true;
+        m.royalExamFails = (m.royalExamFails || 0) + 1;
+        if (m.royalExamFails >= 3) {
+          m.royalExamFails = 0;
+          m.consecutiveQuizCorrectInKnight = 0;
+          m.score = 90;
+          m.status = RANK_TYPES.HIGH_KNIGHT;
+          demotedToHighKnight = true;
+          // 마스터 이력이 있는 경우 별 1개 차감 (단, 재승급 심사 사이클 동안 최대 1회만 차감)
+          if ((m.masterTier || 0) > 0 && !m.masterStarPenalized) {
+            m.masterTier = Math.max(0, m.masterTier - 1);
+            m.masterStarPenalized = true;
+            starLost = true;
+          }
+        }
         break;
 
       case 'quiz_wrong': // 퀴즈에서 오답 (-10점, 최소 0점)
@@ -400,7 +426,10 @@ export class MasteryManager {
       oldRank,
       newRank,
       promotedToRoyalGuard,
-      promotedToMaster
+      promotedToMaster,
+      demotedToHighKnight,
+      starLost,
+      royalExamFails: m.royalExamFails || 0
     };
   }
 

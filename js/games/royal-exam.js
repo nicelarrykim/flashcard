@@ -6,9 +6,9 @@
 // 4. 스펠링 조합 완료 후 하단에 4지선다형 뜻 선택지 등장
 // 5. 정답 선택 시 마스터로 승급 (별 1~5개, 6회째 영구 마스터 큰별)
 
-import { StorageManager } from '../storage.js?v=20261130_03';
-import { SoundManager } from '../tts.js?v=20261130_03';
-import { MasteryManager, RANK_CONFIG, RANK_TYPES } from '../mastery.js?v=20261130_03';
+import { StorageManager } from '../storage.js?v=20261130_04';
+import { SoundManager } from '../tts.js?v=20261130_04';
+import { MasteryManager, RANK_CONFIG, RANK_TYPES } from '../mastery.js?v=20261130_04';
 
 export class RoyalExamGame {
   constructor(containerId) {
@@ -147,6 +147,7 @@ export class RoyalExamGame {
     this.spellingCompleted = false;
     this.awaitingRetry = false;
     this.failCount = 0;
+    this.lastFailResult = null;
     this.slotColors = new Array(targetLength).fill(null);
     this.userLetters = new Array(targetLength).fill(null);
 
@@ -252,7 +253,11 @@ export class RoyalExamGame {
           <div class="mb-4">
             <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold ${this.failCount >= 3 ? 'bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border border-rose-300 dark:border-rose-800' : 'bg-sky-100 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300 border border-sky-300 dark:border-sky-800'}">
               <span>${this.failCount >= 3 ? '🚫' : '🎯'}</span>
-              <span>${this.failCount >= 3 ? '3회 오답! 건너뛰기를 눌러 다음 단어로 이동하세요' : `도전 기회: ${3 - this.failCount} / 3회 · 파랑(맞음) / 빨강(틀림)`}</span>
+              <span>${this.failCount >= 3
+                ? (this.lastFailResult?.demotedToHighKnight
+                    ? `심사 3회 실패로 고급기사 강등!${this.lastFailResult.starLost ? ` (마스터 별 1개 차감 → ★${word.mastery?.masterTier || 0})` : (word.mastery?.masterTier > 0 ? ` (보유 별 ★${word.mastery.masterTier} 유지)` : '')}`
+                    : `3회 오답! 심사 실패 누적 (${this.lastFailResult?.royalExamFails || 1}/3회 · 3회 누적 시 고급기사 강등)`)
+                : `도전 기회: ${3 - this.failCount} / 3회 · 파랑(맞음) / 빨강(틀림)`}</span>
             </span>
           </div>
 
@@ -491,9 +496,12 @@ export class RoyalExamGame {
       SoundManager.playTone('correct');
       this.renderQuestionScreen();
     } else {
-      // 스펠링 오답! 색상 표시 유지 + 다시하기 대기 상태 진입 (3회 실패 시 다시하기 비활성)
+      // 스펠링 오답! 색상 표시 유지 + 다시하기 대기 상태 진입 (3회 실패 시 1회 심사 실패 기록)
       this.failCount++;
       this.awaitingRetry = true;
+      if (this.failCount === 3) {
+        this.lastFailResult = StorageManager.updateWordMastery(this.currentWord.id, 'royal_exam_fail');
+      }
       SoundManager.playTone('wrong');
       this.renderQuestionScreen();
       const slotsContainer = document.getElementById('royal-slots');

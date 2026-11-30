@@ -1,14 +1,14 @@
 // js/storage.js
 // 단어장(Deck) 다중 생성 및 단어장별 학습 관리 저장소 모듈
 
-import { DEFAULT_WORDS } from './data/defaultWords.js?v=20261130_03';
-import { TEXTBOOK_WORDS } from './data/textbookWords.js?v=20261130_03';
-import { CENKLE_VOCA_KING_DECK } from './data/cenkleVocaKing2026.js?v=20261130_03';
-import { ELEMENTARY_WORDS_50_DECK } from './data/elementaryWords50.js?v=20261130_03';
-import { MasteryManager, RANK_TYPES } from './mastery.js?v=20261130_03';
-import { FirebaseSyncManager } from './firebaseSync.js?v=20261130_03';
-import { IdbBackup } from './idbBackup.js?v=20261130_03';
-import { AdminLogger } from './adminLogger.js?v=20261130_03';
+import { DEFAULT_WORDS } from './data/defaultWords.js?v=20261130_04';
+import { TEXTBOOK_WORDS } from './data/textbookWords.js?v=20261130_04';
+import { CENKLE_VOCA_KING_DECK } from './data/cenkleVocaKing2026.js?v=20261130_04';
+import { ELEMENTARY_WORDS_50_DECK } from './data/elementaryWords50.js?v=20261130_04';
+import { MasteryManager, RANK_TYPES } from './mastery.js?v=20261130_04';
+import { FirebaseSyncManager } from './firebaseSync.js?v=20261130_04';
+import { IdbBackup } from './idbBackup.js?v=20261130_04';
+import { AdminLogger } from './adminLogger.js?v=20261130_04';
 
 const DECKS_KEY = 'vocaquest_decks_v2';
 const ACTIVE_DECK_KEY = 'vocaquest_active_deck_v2';
@@ -635,7 +635,7 @@ export class StorageManager {
     this.checkRoyalGuardDemotions();
     const activeWords = this.getActiveWords();
 
-    // 학습 범위 필터 적용 (예: 1~50번)
+    // 학습 범위 필터 적용 (예: 1~50번 & 황실근위대만 공부)
     let filtered = activeWords;
     const range = this.getStudyRange();
     if (range && range.enabled) {
@@ -647,6 +647,9 @@ export class StorageManager {
           return num >= start && num <= end;
         });
       }
+    }
+    if (range && range.royalGuardOnly) {
+      filtered = filtered.filter(w => MasteryManager.getWordRank(w) === RANK_TYPES.ROYAL_GUARD);
     }
 
     if (includeGraduated) {
@@ -662,29 +665,38 @@ export class StorageManager {
     try {
       const saved = sessionStorage.getItem(STUDY_RANGE_KEY) || localStorage.getItem(STUDY_RANGE_KEY);
       if (saved) {
-        return JSON.parse(saved);
+        const parsed = JSON.parse(saved);
+        return {
+          enabled: !!parsed.enabled,
+          start: parseInt(parsed.start, 10) || 1,
+          end: parseInt(parsed.end, 10) || 50,
+          royalGuardOnly: !!parsed.royalGuardOnly
+        };
       }
     } catch (e) {}
-    return { enabled: false, start: 1, end: 50 };
+    return { enabled: false, start: 1, end: 50, royalGuardOnly: false };
   }
 
   /**
    * 학습할 번호 범위 저장 (다음번 접속 전까지 유지)
    */
-  static setStudyRange(enabledOrObj, startNum = 1, endNum = 50) {
+  static setStudyRange(enabledOrObj, startNum = 1, endNum = 50, royalGuardOnly = undefined) {
     try {
+      const prev = this.getStudyRange();
       let range = {};
       if (typeof enabledOrObj === 'object' && enabledOrObj !== null) {
         range = {
           enabled: !!enabledOrObj.enabled,
           start: parseInt(enabledOrObj.start, 10) || 1,
-          end: parseInt(enabledOrObj.end, 10) || 50
+          end: parseInt(enabledOrObj.end, 10) || 50,
+          royalGuardOnly: enabledOrObj.royalGuardOnly !== undefined ? !!enabledOrObj.royalGuardOnly : !!prev.royalGuardOnly
         };
       } else {
         range = {
           enabled: !!enabledOrObj,
           start: parseInt(startNum, 10) || 1,
-          end: parseInt(endNum, 10) || 50
+          end: parseInt(endNum, 10) || 50,
+          royalGuardOnly: royalGuardOnly !== undefined ? !!royalGuardOnly : !!prev.royalGuardOnly
         };
       }
       const data = JSON.stringify(range);

@@ -1,21 +1,21 @@
 // js/app.js
 // VocaQuest 메인 앱 컨트롤러, 라우터 및 전역 단어장(Deck) 선택 관리
 
-import { StorageManager } from './storage.js?v=20261130_03';
-import { FirebaseSyncManager } from './firebaseSync.js?v=20261130_03';
-import { IdbBackup } from './idbBackup.js?v=20261130_03';
-import { AdminLogger } from './adminLogger.js?v=20261130_03';
-import { SoundManager } from './tts.js?v=20261130_03';
-import { FlashcardGame } from './games/flashcard.js?v=20261130_03';
-import { QuizGame } from './games/quiz.js?v=20261130_03';
-import { MatchGame } from './games/match.js?v=20261130_03';
-import { ScrambleGame } from './games/scramble.js?v=20261130_03';
-import { SpeedDropGame } from './games/speed-drop.js?v=20261130_03';
-import { RoyalExamGame } from './games/royal-exam.js?v=20261130_03';
-import { WordManager } from './wordManager.js?v=20261130_03';
-import { PerformanceView } from './performance.js?v=20261130_03';
-import { AdminManager } from './admin.js?v=20261130_03';
-import { SiegeGame } from './games/siege.js?v=20261130_03';
+import { StorageManager } from './storage.js?v=20261130_04';
+import { FirebaseSyncManager } from './firebaseSync.js?v=20261130_04';
+import { IdbBackup } from './idbBackup.js?v=20261130_04';
+import { AdminLogger } from './adminLogger.js?v=20261130_04';
+import { SoundManager } from './tts.js?v=20261130_04';
+import { FlashcardGame } from './games/flashcard.js?v=20261130_04';
+import { QuizGame } from './games/quiz.js?v=20261130_04';
+import { MatchGame } from './games/match.js?v=20261130_04';
+import { ScrambleGame } from './games/scramble.js?v=20261130_04';
+import { SpeedDropGame } from './games/speed-drop.js?v=20261130_04';
+import { RoyalExamGame } from './games/royal-exam.js?v=20261130_04';
+import { WordManager } from './wordManager.js?v=20261130_04';
+import { PerformanceView } from './performance.js?v=20261130_04';
+import { AdminManager } from './admin.js?v=20261130_04';
+import { SiegeGame } from './games/siege.js?v=20261130_04';
 
 class App {
   constructor() {
@@ -363,7 +363,17 @@ class App {
     const rangeStart = document.getElementById('global-range-start');
     const rangeEnd = document.getElementById('global-range-end');
     const rangeApplyBtn = document.getElementById('global-range-apply-btn');
+    const royalOnlyToggle = document.getElementById('global-royal-only-toggle');
     const photoSelect = document.getElementById('global-photo-mode-select');
+
+    if (royalOnlyToggle) {
+      royalOnlyToggle.addEventListener('change', (e) => {
+        const cur = StorageManager.getStudyRange();
+        StorageManager.setStudyRange({ ...cur, royalGuardOnly: e.target.checked });
+        this.closeOptionPanel();
+        this.reloadCurrentTab();
+      });
+    }
 
     if (rangeToggle) {
       rangeToggle.addEventListener('change', (e) => {
@@ -448,6 +458,7 @@ class App {
     const rangeInputs = document.getElementById('global-range-inputs');
     const rangeStart = document.getElementById('global-range-start');
     const rangeEnd = document.getElementById('global-range-end');
+    const royalOnlyToggle = document.getElementById('global-royal-only-toggle');
     const photoSelect = document.getElementById('global-photo-mode-select');
     const imagePosSelect = document.getElementById('global-deck-image-pos-select');
     const summaryBadge = document.getElementById('global-study-opt-summary');
@@ -464,6 +475,7 @@ class App {
     }
     if (rangeStart) rangeStart.value = range.start || 1;
     if (rangeEnd) rangeEnd.value = range.end || 50;
+    if (royalOnlyToggle) royalOnlyToggle.checked = !!range.royalGuardOnly;
     if (photoSelect) photoSelect.value = photoMode || 'auto';
     if (imagePosSelect) imagePosSelect.value = imagePos || 'meaning';
 
@@ -472,6 +484,9 @@ class App {
       const parts = [];
       if (range.enabled) {
         parts.push(`${range.start}~${range.end}번`);
+      }
+      if (range.royalGuardOnly) {
+        parts.push('근위대');
       }
       if (photoMode === 'always_on') {
         parts.push('사진ON');
